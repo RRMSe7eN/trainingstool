@@ -1,63 +1,66 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="nl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- Beveiliging: de app mag alleen eigen scripts draaien en alleen praten met de diensten die hij nodig heeft -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://service.pdok.nl https://server.arcgisonline.com; connect-src https://overpass-api.de https://overpass.kumi.systems https://maps.mail.ru https://api.open-meteo.com https://nominatim.openstreetmap.org https://photon.komoot.io; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Caddy">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#1E5E39">
-<title>Mijn Caddy</title>
-<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' fill='%231E5E39'/%3E%3Cpath d='M70 140V40l60 22-60 22' fill='%23F0BE2C'/%3E%3Ccircle cx='110' cy='140' r='12' fill='%23fff'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Alleen eigen scripts; lettertypes van Google Fonts; plaatjes alleen van de app zelf (data: en blob: zijn de tekeningen en de PDF). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Trainingsdashboard Dugout</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="css/styles.css?v=2026.12.12-8">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&family=Fira+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
 </head>
 <body>
+<div class="minibar" id="minibar" aria-hidden="true" inert>
+  <div class="minibar-in">
+    <select id="switchMini" aria-label="Kies een training"></select>
+    <span class="mini-progress" id="miniText"></span>
+    <div class="progress-bar mini" aria-hidden="true"><div class="progress-fill" id="miniFill"></div></div>
+  </div>
+</div>
 <div class="wrap">
-  <header>
-    <h1>Mijn <span>Caddy</span></h1>
-    <div class="hdr-actions">
-      <span class="pill"><i class="dot" id="gpsDot"></i><span id="gpsTxt">GPS uit</span></span>
-      <button class="pill" id="wakeBtn" type="button" aria-pressed="false">Scherm aan</button>
+  <header class="top">
+    <h1>Trainingsdashboard Dugout</h1>
+    <label class="picker"><span>Kies een training</span><select id="switch"></select></label>
+    <div class="training-head">
+      <h2 id="tTitle"></h2>
+      <p id="tSub"></p>
+    </div>
+    <div class="progress-row">
+      <span class="progress-text" id="progressText"></span>
+      <div class="progress-bar" aria-hidden="true"><div class="progress-fill" id="progressFill"></div></div>
+      <button class="reset" id="reset" type="button">Deze training weer uitvinken</button>
+    </div>
+    <div class="export-row">
+      <button class="export" id="exportMain" type="button">Exporteer PDF</button>
+      <button class="export ghost-export" id="exportBijlage" type="button">Exporteer bijlage</button>
+      <details class="export-pick"><summary id="exportSummary">Onderdelen in de PDF</summary><div class="export-pick-list" id="exportList"></div></details>
+      <p class="export-status" id="exportStatus" role="status" hidden></p>
+    </div>
+    <div class="backup-row">
+      <span>Je wijzigingen staan alleen in deze browser.</span>
+      <button class="ghost" id="backupSave" type="button">Back-up downloaden</button>
+      <button class="ghost" id="backupLoad" type="button">Back-up terugzetten</button>
+      <input type="file" id="backupFile" accept="application/json,.json" hidden>
     </div>
   </header>
-  <main id="view"></main>
+  <div class="layout">
+    <nav class="toc" id="toc" aria-label="Onderdelen van de training"></nav>
+    <main id="main"></main>
+  </div>
 </div>
-
-<nav class="tabs" aria-label="Onderdelen"><div>
-  <button type="button" data-tab="baan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Baan</button>
-  <button type="button" data-tab="slag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 21V3l11 4-11 4"/><circle cx="17" cy="19" r="2"/></svg>Slag</button>
-  <button type="button" data-tab="ronde"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Ronde</button>
-  <button type="button" data-tab="tas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 7h8l-1 14H9z"/><path d="M10 7V3M13 7V2M15 7l2-4"/></svg>Tas</button>
-</div></nav>
-
-<!-- ?v= = versie (gelijk aan APP_VERSION in js/config.js): verhoog bij elke upload, dan laadt de iPhone de nieuwe bestanden.
-     Volgorde is belangrijk: eerst instellingen en hulpjes, dan de onderdelen, als laatste main.js (start de app) -->
-<script src="js/config.js?v=2026.12.12-8"></script>
-<script src="js/util.js?v=2026.12.12-8"></script>
-<script src="js/state.js?v=2026.12.12-8"></script>
-<script src="js/bag.js?v=2026.12.12-8"></script>
-<script src="js/holes.js?v=2026.12.12-8"></script>
-<script src="js/course.js?v=2026.12.12-8"></script>
-<script src="js/rounds.js?v=2026.12.12-8"></script>
-<script src="js/stats.js?v=2026.12.12-8"></script>
-<script src="js/backup.js?v=2026.12.12-8"></script>
-<script src="js/live.js?v=2026.12.12-8"></script>
-<script src="js/advice.js?v=2026.12.12-8"></script>
-<script src="js/map.js?v=2026.12.12-8"></script>
-<script src="js/render.js?v=2026.12.12-8"></script>
-<script src="js/view-baan.js?v=2026.12.12-8"></script>
-<script src="js/view-course.js?v=2026.12.12-8"></script>
-<script src="js/view-slag.js?v=2026.12.12-8"></script>
-<script src="js/view-ronde.js?v=2026.12.12-8"></script>
-<script src="js/view-tas.js?v=2026.12.12-8"></script>
-<script src="js/events.js?v=2026.12.12-8"></script>
-<script src="js/dragsort.js?v=2026.12.12-8"></script>
-<script src="js/main.js?v=2026.12.12-8"></script>
+<script src="js/config.js"></script>
+<script src="js/util.js"></script>
+<script src="js/data/trainingen.js"></script>
+<script src="js/data/tekeningen.js"></script>
+<script src="js/state.js"></script>
+<script src="js/tekening.js"></script>
+<script src="js/training.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/pdf.js"></script>
+<script src="js/views.js"></script>
+<script src="js/main.js"></script>
 </body>
 </html>
