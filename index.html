@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Alleen eigen scripts; lettertypes van Google Fonts; plaatjes alleen van de app zelf (data: en blob: zijn de tekeningen en de PDF). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Trainingsdashboard Dugout</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&family=Fira+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="minibar" id="minibar" aria-hidden="true" inert>
+  <div class="minibar-in">
+    <select id="switchMini" aria-label="Kies een training"></select>
+    <span class="mini-progress" id="miniText"></span>
+    <div class="progress-bar mini" aria-hidden="true"><div class="progress-fill" id="miniFill"></div></div>
+  </div>
+</div>
+<div class="wrap">
+  <header class="top">
+    <h1>Trainingsdashboard Dugout</h1>
+    <label class="picker"><span>Kies een training</span><select id="switch"></select></label>
+    <div class="training-head">
+      <h2 id="tTitle"></h2>
+      <p id="tSub"></p>
+    </div>
+    <div class="progress-row">
+      <span class="progress-text" id="progressText"></span>
+      <div class="progress-bar" aria-hidden="true"><div class="progress-fill" id="progressFill"></div></div>
+      <button class="reset" id="reset" type="button">Deze training weer uitvinken</button>
+    </div>
+    <div class="export-row">
+      <button class="export" id="exportMain" type="button">Exporteer PDF</button>
+      <button class="export ghost-export" id="exportBijlage" type="button">Exporteer bijlage</button>
+      <details class="export-pick"><summary id="exportSummary">Onderdelen in de PDF</summary><div class="export-pick-list" id="exportList"></div></details>
+      <p class="export-status" id="exportStatus" role="status" hidden></p>
+    </div>
+    <div class="backup-row">
+      <span>Je wijzigingen staan alleen in deze browser.</span>
+      <button class="ghost" id="backupSave" type="button">Back-up downloaden</button>
+      <button class="ghost" id="backupLoad" type="button">Back-up terugzetten</button>
+      <input type="file" id="backupFile" accept="application/json,.json" hidden>
+    </div>
+  </header>
+  <div class="layout">
+    <nav class="toc" id="toc" aria-label="Onderdelen van de training"></nav>
+    <main id="main"></main>
+  </div>
+</div>
+<script src="js/config.js"></script>
+<script src="js/util.js"></script>
+<script src="js/data/trainingen.js"></script>
+<script src="js/data/tekeningen.js"></script>
+<script src="js/state.js"></script>
+<script src="js/tekening.js"></script>
+<script src="js/training.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/pdf.js"></script>
+<script src="js/views.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
