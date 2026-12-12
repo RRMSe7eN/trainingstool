@@ -1,9 +1,0 @@
-/* Opmaak van de testpagina: groen geslaagd, rood mislukt. */
-body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Arial, sans-serif; margin: 24px; color: #1b2e22; }
-#summary { font-weight: 700; padding: 8px 12px; border-radius: 6px; display: inline-block; }
-#summary.ok { background: #dff3e5; color: #17663a; }
-#summary.fail { background: #fde2e1; color: #a12622; }
-#results li { padding: 2px 0; }
-#results li.ok { color: #17663a; }
-#results li.fail { color: #a12622; font-weight: 600; }
-#results .why { display: block; font-weight: 400; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
