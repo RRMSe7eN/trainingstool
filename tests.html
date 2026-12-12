@@ -1,24 +1,47 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="nl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'">
-<title>Tests · Trainingsdashboard Dugout</title>
-<link rel="stylesheet" href="css/tests.css">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
+<title>Mijn Caddy tests</title>
+<style>
+:root{--bg:#EDF1E8;--ink:#14251A;--good:#1E5E39;--bad:#B0432C;--card:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#0D1611;--ink:#E7EEE5;--good:#3C9862;--bad:#E47A5F;--card:#15221A;color-scheme:dark}}
+body{margin:0;padding:24px 16px;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:760px;margin:0 auto}
+h1{font-size:22px;margin:0 0 4px}
+#sum{font-weight:700;font-size:18px;margin:12px 0}
+#sum.good{color:var(--good)} #sum.bad{color:var(--bad)}
+ul{list-style:none;padding:0;margin:0;background:var(--card);border-radius:12px;overflow:hidden}
+li{padding:8px 12px;border-bottom:1px solid rgba(127,127,127,.2)}
+li.good{color:var(--good)} li.bad{color:var(--bad);font-weight:600}
+p{opacity:.75;margin:0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}
+#ver{font-size:13px;opacity:.75}
+.btn{display:inline-block;background:var(--good);color:#fff;text-decoration:none;font-weight:600;padding:10px 16px;border-radius:999px;white-space:nowrap}
+</style>
 </head>
 <body>
-<h1>Tests</h1>
-<p id="summary">Bezig…</p>
-<ol id="results"></ol>
-<!-- Alleen de bestanden zonder scherm. De tests gebruiken een nep-opslag en raken de echte gegevens nooit. -->
-<script src="js/config.js"></script>
-<script src="js/util.js"></script>
-<script src="js/data/trainingen.js"></script>
-<script src="js/data/tekeningen.js"></script>
-<script src="js/state.js"></script>
-<script src="js/tekening.js"></script>
-<script src="js/training.js"></script>
-<script src="js/tests.js"></script>
+<main>
+  <div class="top"><span id="ver">Versie …</span><a class="btn" href="./">Naar de app →</a></div>
+  <h1>Mijn Caddy · tests van de rekenkern</h1>
+  <p>Draai deze pagina na elke wijziging. Je eigen tas en scores worden niet aangeraakt.</p>
+  <div id="sum">Bezig…</div>
+  <ul id="out"></ul>
+</main>
+<!-- Alleen de onderdelen zonder scherm laden; daarna de tests -->
+<script src="js/config.js?v=2026.12.12-8"></script>
+<script src="js/util.js?v=2026.12.12-8"></script>
+<script src="js/state.js?v=2026.12.12-8"></script>
+<script src="js/bag.js?v=2026.12.12-8"></script>
+<script src="js/holes.js?v=2026.12.12-8"></script>
+<script src="js/course.js?v=2026.12.12-8"></script>
+<script src="js/rounds.js?v=2026.12.12-8"></script>
+<script src="js/stats.js?v=2026.12.12-8"></script>
+<script src="js/backup.js?v=2026.12.12-8"></script>
+<script src="js/live.js?v=2026.12.12-8"></script>
+<script src="js/advice.js?v=2026.12.12-8"></script>
+<script src="js/tests.js?v=2026.12.12-8"></script>
 </body>
 </html>

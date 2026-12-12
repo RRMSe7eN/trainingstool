@@ -1,192 +1,238 @@
-/* Tests van de kernlogica (zonder scherm). Open tests.html in de browser: groen is geslaagd, rood is mislukt.
-   Er wordt alleen een nep-opslag gebruikt, zodat echte gegevens van de gebruiker nooit veranderen. */
-(function () {
-  const results = [];
-  function test(name, fn) {
-    try { fn(); results.push({ name, ok: true }); } catch (e) { results.push({ name, ok: false, why: e && e.message ? e.message : String(e) }); }
-  }
-  function eq(actual, expected, msg) {
-    const a = JSON.stringify(actual), b = JSON.stringify(expected);
-    if (a !== b) throw new Error((msg ? msg + ': ' : '') + 'kreeg ' + a + ', verwacht ' + b);
-  }
-  function near(actual, expected, tol, msg) {
-    if (!(Math.abs(actual - expected) <= (tol || 0.5))) throw new Error((msg ? msg + ': ' : '') + 'kreeg ' + actual + ', verwacht ongeveer ' + expected);
-  }
-  function memStorage(init) {
-    const m = Object.assign({}, init || {});
-    return { getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; }, _m: m };
-  }
-  const U = DG.util, T = DG.tekening, TR = DG.training, S = DG.state, C = DG.config;
-  const OLD = Object.keys(C.RENAMED_TRAININGS)[0]; // oude code van JO19, om de verhuizing te testen
+/* Mijn Caddy - tests.js
+   Controleert de rekenkern (afstanden, wind, clubkeuze, holerichting, hindernissen, tasadvies).
+   Open tests.html in de browser: groen = goed, rood = fout. De tests raken je eigen opgeslagen gegevens niet. */
+"use strict";
 
-  /* ---------- util ---------- */
-  test('esc maakt HTML-tekens onschadelijk', () => eq(U.esc('<b a="x">&\'</b>'), '&lt;b a=&quot;x&quot;&gt;&amp;&#39;&lt;/b&gt;'));
-  test('safeName haalt vreemde tekens weg en houdt letters met accent', () => eq(U.safeName('JO19: de bal / via EP1 #2 é'), 'JO19 - de bal via EP1 2 é'));
-  test('safeName geeft nooit een lege naam', () => eq(U.safeName('???'), 'training'));
+// Tests mogen niets opslaan in de echte app-gegevens op dit toestel
+saveLocal = function(){};
+saveCourse = function(){};
+saveHistory = function(){};
 
-  /* ---------- hoedjes ---------- */
-  test('hoedjes: speelveld over de hele breedte vanaf de achterlijn → alleen 3 op de bovenste lijn', () => eq(T.conePts(140, 460, 548, 670), [[140, 460], [344, 460], [548, 460]]));
-  test('hoedjes: ingekorte breedte → ook halverwege de zijkant en op de achterlijn', () => eq(T.conePts(164, 430, 524, 670).length, 7));
-  test('hoedjes: vak los in het veld → 3 boven, 3 onder, 1 per zijkant', () => eq(T.conePts(224, 490, 464, 600).length, 8));
+const results = [];
+function test(name, fn){
+  try { fn(); results.push({ name, ok: true }); }
+  catch (e) { results.push({ name, ok: false, msg: e && e.message ? e.message : String(e) }); }
+}
+function eq(actual, expected, what){ if (actual !== expected) throw new Error(`${what || "waarde"}: verwacht ${JSON.stringify(expected)}, kreeg ${JSON.stringify(actual)}`); }
+function near(actual, expected, tol, what){ if (!(Math.abs(actual - expected) <= tol)) throw new Error(`${what || "waarde"}: verwacht ${expected} ± ${tol}, kreeg ${actual}`); }
+function ok(cond, what){ if (!cond) throw new Error(what || "voorwaarde niet waar"); }
 
-  /* ---------- paden en pijlen ---------- */
-  test('recht pad wordt een rechte pijl', () => eq(T.pathToArrow('M292 616 L 248 626'), { x1: 292, y1: 616, x2: 248, y2: 626 }));
-  test('kwadratische bocht houdt (ongeveer) hetzelfde controlepunt', () => {
-    const a = T.pathToArrow('M320 160 Q 332 126 292 124');
-    near(a.cx, 332, 2, 'cx'); near(a.cy, 126, 2, 'cy'); eq([a.x2, a.y2], [292, 124]);
-  });
-  test('kubische bocht krijgt een bocht met begin en eind gelijk', () => {
-    const a = T.pathToArrow('M354 232 C 392 196 372 150 310 148');
-    eq([a.x1, a.y1, a.x2, a.y2], [354, 232, 310, 148]); if (a.cx == null) throw new Error('geen bocht');
-  });
-  test('controlThrough laat de bocht door het gekozen punt gaan', () => {
-    const a = { x1: 0, y1: 0, x2: 100, y2: 0 }; Object.assign(a, T.controlThrough(a, 50, 40));
-    const [mx, my] = T.qPoint(a, 0.5); near(mx, 50, 0.1); near(my, 40, 0.1);
-  });
+// Punt op n meter noord en e meter oost van een vast startpunt
+const O = [52, 5];
+const P = (n, e) => [O[0] + n / 110540, O[1] + e / (111320 * Math.cos(O[0] * Math.PI / 180))];
+const square = (n, e, half) => [P(n - half, e - half), P(n - half, e + half), P(n + half, e + half), P(n + half, e - half), P(n - half, e - half)];
 
-  /* ---------- omzetten van oorspronkelijke tekeningen ---------- */
-  test('specToDoc: oriëntatiefase JO19 heeft 3 hoedjes, 2 mini doelen en 1 groot doel', () => {
-    const c = T.counts(T.specToDoc(DG.data.tekeningen.sp_f1));
-    eq([c.hoedje, c.mini, c.goal], [3, 2, 1]);
-  });
-  test('specToDoc: elke oorspronkelijke tekening wordt een geldige tekening', () => {
-    Object.keys(DG.data.tekeningen).forEach(k => { const d = S.cleanDoc(T.specToDoc(DG.data.tekeningen[k])); if (!d) throw new Error(k); });
-  });
-  test('specToDoc: pijlsoorten van de oude tekeningen worden de vier Dugout-pijlen', () => {
-    const doc = T.specToDoc({ actions: [['want', 0, 0, 10, 10], ['runTp', 0, 0, 10, 10], ['wantPath', 'M0 0 L 10 10'], ['dribble', 0, 0, 10, 10]] });
-    eq(doc.arrows.map(a => a.k), ['pass', 'run', 'run', 'dribble']);
-  });
-  test('nextNumber kiest het eerste vrije rugnummer', () => eq(T.nextNumber({ items: [{ t: 'ep', n: '1' }, { t: 'ep', n: '2' }, { t: 'ep', n: '4' }] }, 'ep'), '3'));
-  test('render zet een rugnummer ontsmet in de tekening', () => {
-    const svg = T.render({ items: [{ t: 'ep', x: 300, y: 300, n: '<9>' }], arrows: [] }, { uid: 't' });
-    if (svg.includes('<9>') || !svg.includes('&lt;9&gt;')) throw new Error('niet ontsmet');
-  });
-  test('render negeert een onveilige pijlkleur', () => {
-    const svg = T.render({ items: [], arrows: [{ k: 'pass', c: 'red" onload="x', x1: 1, y1: 1, x2: 50, y2: 50 }] }, { uid: 't' });
-    if (svg.includes('onload')) throw new Error('kleur niet gecontroleerd');
-  });
-  test('render toont stapnummers alleen als dat gevraagd is', () => {
-    const doc = { items: [{ t: 'step', x: 300, y: 300, n: '1' }], arrows: [] };
-    if (T.render(doc, { showSteps: false }).includes('>1</text>')) throw new Error('stap zichtbaar');
-    if (!T.render(doc, { showSteps: true }).includes('>1</text>')) throw new Error('stap onzichtbaar');
-  });
+// Een vaste testtas met nette tussenafstanden van ±10 m
+function testBag(){
+  bag = { clubs: [
+    ["Driver", 200, 220], ["5-ijzer", 150, 160], ["6-ijzer", 140, 148], ["7-ijzer", 130, 137], ["8-ijzer", 120, 126],
+    ["9-ijzer", 110, 115], ["PW", 100, 104], ["SW", 75, 78], ["Putter", 0, 0]
+  ].map((c, i) => ({ id: "t" + i, name: c[0], carry: c[1], total: c[2], brand: "", inBag: true })), fav: 90, example: false, version: BAG_VERSION, orderV: 1 };
+}
+// Zonder GPS en met neutrale omstandigheden
+function neutral(){
+  live.pos = null; live.wx = null; course = null;
+  Object.assign(ui, { auto: true, wdx: 0, wdy: 0, wind: 1, temp: 20, elev: 0, hole: 0 });
+}
 
-  /* ---------- training: velden, export, benodigdheden ---------- */
-  const jo19 = DG.data.trainingen.find(t => t.id === 'jo19');
-  test('fieldText gebruikt de aanpassing van de gebruiker als die er is', () => {
-    const sec = jo19.sections.find(s => s.id === 'orientatie'), f = sec.fields.find(x => x.label === 'Afmetingen');
-    eq(TR.fieldText(sec, f, { 'orientatie|Afmetingen': 'Lengte 1 meter, breedte 2 meter.' }), 'Lengte 1 meter, breedte 2 meter.');
-    eq(TR.fieldText(sec, f, {}), f.text);
-  });
-  test('een lege aanpassing telt ook als aanpassing (veld bewust leeggemaakt)', () => {
-    const sec = jo19.sections.find(s => s.id === 'orientatie'), f = sec.fields.find(x => x.label === 'Afmetingen');
-    eq(TR.fieldText(sec, f, { 'orientatie|Afmetingen': '' }), '');
-  });
-  test('standaard exportkeuze: naam, team, wedstrijd en de drie fases', () => {
-    const sel = TR.resolveSel(jo19,null);
-    eq(Object.keys(sel).filter(k => sel[k]), ['algemeen|Voetbalcoach', 'algemeen|Team', 'wedstrijd', 'orientatie', 'oefenen', 'toepassing']);
-  });
-  test('opgeslagen exportkeuze gaat voor de standaard', () => {
-    const sel = TR.resolveSel(jo19,{ wedstrijd: false, evaluatie: true });
-    eq([sel.wedstrijd, sel.evaluatie, sel.orientatie], [false, true, true]);
-  });
-  test('planPages standaard: 5 pagina-onderdelen in de volgorde van de Dugout', () => {
-    eq(TR.planPages(jo19,'main', null, {}).map(p => p.title), ['Algemene informatie', 'Wedstrijd', 'Oriëntatiefase', 'Oefen- en leerfase', 'Toepassingsfase']);
-  });
-  test('planPages bijlage: stopmomenten met de tekening van de oriëntatiefase', () => {
-    const p = TR.planPages(jo19,'bijlage', null, {});
-    eq(p.length, 2); eq(p[0].drawing, 'sp_f1'); eq(p[0].showSteps, true);
-  });
-  test('planPages zet ingevoerde tekst ontsmet in de PDF', () => {
-    const html = TR.planPages(jo19,'main', null, { 'algemeen|Team': '<script>x</script>' })[0].blocks.join('');
-    if (html.includes('<script>')) throw new Error('niet ontsmet');
-  });
-  test('benodigdheden: aantallen uit de tekening en Dugout-schrijfwijze', () => {
-    eq(TR.benodigdhedenItems('1 × senioren doel, 2 × mini doel, 8 × hoedje (pannenkoekje), 8 × speler jouw team, 8 × speler tegenstander, 8 × voetbal', { hoedje: 3, ep: 6, tp: 4, mini: 2 }),
-      ['1 x Senioren doel', '2 x Mini doel', '3 x Geel hoedje', '6 x Speler jouw team', '4 x Speler tegenstander', '8 x Voetbal']);
-  });
+/* ---------- Hulpjes ---------- */
+test("Afstand: 0,001° noord is ±111 m", () => near(dist([52, 5], [52.001, 5]), 111, 1, "afstand"));
+test("Richting: noord = 0°, oost = 90°", () => { near(brg([52, 5], [52.01, 5]), 0, 0.5, "noord"); near(brg([52, 5], [52, 5.01]), 90, 0.5, "oost"); });
+test("Punt in polygoon", () => { const sq = square(0, 0, 10); ok(pip(P(0, 0), sq), "midden hoort binnen"); ok(!pip(P(30, 0), sq), "30 m verderop hoort buiten"); });
+test("Tekst wordt ontsmet (geen HTML/script)", () => eq(esc('<img src=x onerror="a">'), "&lt;img src=x onerror=&quot;a&quot;&gt;", "esc"));
+test("Afstanden met komma worden afgerond", () => { eq(clubNum("121,8"), 122); eq(clubNum("abc"), 0); eq(clampInt("−5", -80, 80, 0), -5); });
 
-  /* ---------- opslag, migratie en back-up ---------- */
-  test('nieuwe opslag begint leeg met versienummer', () => {
-    const st = memStorage(); const s = S.create(st);
-    s.setDone('x', 'a|b', true);
-    eq(JSON.parse(st._m[C.STORAGE_KEY]).version, C.STORAGE_VERSION);
-  });
-  test('migratie neemt de gegevens van het eerdere dashboard over (oude id komt onder jo19) en laat de oude sleutels staan', () => {
-    const L = C.LEGACY_KEYS;
-    const st = memStorage({ [L.checks]: JSON.stringify({ [OLD]: { 'wedstrijd|Voetbaluitdaging': true } }), [L.edits]: JSON.stringify({ [OLD]: { 'algemeen|Team': 'Team A' } }) });
-    const s = S.create(st);
-    eq([s.isDone('jo19', 'wedstrijd|Voetbaluitdaging'), s.getEdit('jo19', 'algemeen|Team')], [true, 'Team A']);
-    if (!st._m[L.checks]) throw new Error('oude sleutel gewist');
-  });
-  test('opslag van versie 2 wordt overgenomen (niet gewist) en de oude id verhuist naar jo19', () => {
-    const v2 = { version: 2, checks: { [OLD]: { 'a|b': true }, jo17: { 'c|d': true } }, edits: { [OLD]: { 'algemeen|Team': 'Team A' } }, drawings: {}, exportSel: { [OLD]: { evaluatie: true } } };
-    const s = S.create(memStorage({ [C.STORAGE_KEY]: JSON.stringify(v2) }));
-    eq([s.isDone('jo19', 'a|b'), s.isDone('jo17', 'c|d'), s.getEdit('jo19', 'algemeen|Team'), s.exportSelFor('jo19').evaluatie, s.isDone(OLD, 'a|b')], [true, true, 'Team A', true, false]);
-  });
-  test('hernoemen overschrijft niets wat al onder de nieuwe id staat', () => {
-    const d = S.cleanData({ edits: { [OLD]: { 'x|y': 'oud', 'x|z': 'alleen oud' }, jo19: { 'x|y': 'nieuw' } } });
-    eq(d.edits, { jo19: { 'x|y': 'nieuw', 'x|z': 'alleen oud' } });
-  });
-  test('kapotte opslag laat de app niet vastlopen', () => {
-    const s = S.create(memStorage({ [C.STORAGE_KEY]: '{kapot' }));
-    eq(s.isDone('x', 'y'), false);
-  });
-  test('weigerende opslag (privévenster) wordt gemeld in plaats van te crashen', () => {
-    const st = { getItem: () => null, setItem: () => { throw new Error('vol'); } };
-    const s = S.create(st); s.setEdit('x', 'y', 'z');
-    eq([s.persistOk(), s.getEdit('x', 'y')], [false, 'z']);
-  });
-  test('back-up: maken en terugzetten geeft dezelfde gegevens', () => {
-    const s = S.create(memStorage());
-    s.setEdit('jo19', 'algemeen|Team', 'Team A'); s.setDrawing('sp_f1', { items: [{ t: 'ep', x: 1, y: 2, n: '5' }], arrows: [] });
-    const res = S.parseBackup(s.backupText());
-    eq(res.ok, true); eq(res.data.edits.jo19['algemeen|Team'], 'Team A'); eq(res.data.drawings.sp_f1.items[0].n, '5');
-  });
-  test('back-up: ander bestand wordt geweigerd met een duidelijke melding', () => {
-    eq(S.parseBackup('niet json').ok, false); eq(S.parseBackup('{"iets":1}').ok, false);
-  });
-  test('back-up: onbekende onderdelen en vreemde waarden worden opgeschoond', () => {
-    const res = S.parseBackup(JSON.stringify({ app: 'dugout-trainingen', data: { version: 2, checks: { t: { a: 'ja', b: true } }, drawings: { k: { items: [{ t: 'kwaad', x: 1, y: 1 }, { t: 'ep', x: 'x', y: 1 }, { t: 'tp', x: 5, y: 6, n: '12345' }], arrows: [{ k: 'pass', x1: 0, y1: 0, x2: 1, y2: 1, c: 'javascript:' }] } } } }));
-    eq(res.data.checks.t, { b: true }); eq(res.data.drawings.k.items, [{ t: 'tp', x: 5, y: 6, n: '123' }]); eq(res.data.drawings.k.arrows[0].c, C.ARROW_DEFAULT_COLOR.pass);
-  });
-  test('back-up uit een nieuwere versie wordt niet half ingelezen', () => {
-    eq(S.parseBackup(JSON.stringify({ app: 'dugout-trainingen', data: { version: 99 } })).ok, false);
-  });
-  test('back-up in het formaat van het eerdere dashboard wordt herkend', () => {
-    const res = S.parseBackup(JSON.stringify({ [C.LEGACY_KEYS.edits]: { jo17: { 'algemeen|Team': 'Team A' } } }));
-    eq([res.ok, res.data.edits.jo17['algemeen|Team']], [true, 'Team A']);
-  });
-  test('back-up van versie 2 met de oude id komt onder jo19', () => {
-    const res = S.parseBackup(JSON.stringify({ app: 'dugout-trainingen', data: { version: 2, checks: { [OLD]: { 'a|b': true } } } }));
-    eq([res.ok, res.data.checks.jo19, U.has(res.data.checks, OLD)], [true, { 'a|b': true }, false]);
-  });
+/* ---------- Wind en temperatuur ---------- */
+test("Geen wind, 20 °C: 100 m speelt als 100 m", () => { testBag(); neutral(); near(playsLike(100).plays, 100, 0.01); });
+test("20 km/u tegenwind: 100 m speelt als 112 m", () => { testBag(); neutral(); ui.wdy = -1; ui.wind = 1; near(playsLike(100).plays, 112, 0.01); });
+test("20 km/u meewind: 100 m speelt als 93 m", () => { testBag(); neutral(); ui.wdy = 1; ui.wind = 1; near(playsLike(100).plays, 93, 0.01); });
+test("Kou (0 °C) maakt de slag langer", () => { testBag(); neutral(); ui.temp = 0; ok(playsLike(100).plays > 102, "verwacht langer dan 102 m"); });
+test("Green 5 m hoger: +5 m", () => { testBag(); neutral(); ui.elev = 5; near(playsLike(100).plays, 105, 0.01); });
+test("Vuistregel: ±15 km/u tegenwind op 120 m = één club meer", () => {
+  testBag(); neutral();
+  const pl = playable(), base = pickClub(120, 1).club;
+  const plays = 120 * (1 + 15 * 0.006);
+  const windy = pickClub(plays, 1).club;
+  eq(pl.indexOf(windy) - pl.indexOf(base), 1, "aantal clubs verschil");
+});
 
-  /* ---------- training kiezen via het adres ---------- */
-  const TS = DG.data.trainingen;
-  test('adres #jo17 opent JO17', () => eq(TR.pickTrainingId('#jo17', TS), 'jo17'));
-  test('kapot adres (#%) laat de app niet vastlopen maar opent de standaardtraining', () => eq(TR.pickTrainingId('#%', TS), C.DEFAULT_TRAINING));
-  test('oude link opent JO19', () => eq(TR.pickTrainingId('#' + OLD, TS), 'jo19'));
-  test('onbekend of leeg adres opent de standaardtraining', () => { eq(TR.pickTrainingId('#bestaatniet', TS), C.DEFAULT_TRAINING); eq(TR.pickTrainingId('', TS), C.DEFAULT_TRAINING); });
-  test('geen clubnamen of volledige naam: coach is RM, team en titel beginnen met de leeftijdscategorie', () => {
-    TS.forEach(t => {
-      const alg = t.sections.find(s => s.id === 'algemeen'), val = l => (alg.fields.find(f => f.label === l) || {}).text || '';
-      eq(val('Voetbalcoach'), 'RM', t.id + ' coach');
-      if (!/^(JO1[579]|O17–O19)\b/.test(val('Team') || t.title)) throw new Error(t.id + ' team: ' + val('Team'));
-      if (!/^(JO1[579]|O17–O19)\b/.test(t.title)) throw new Error(t.id + ' titel: ' + t.title);
-    });
-  });
+/* ---------- Clubs en tas ---------- */
+test("Clubkeuze: 115 m wordt een 8-ijzer (carry 120)", () => { testBag(); eq(pickClub(115, 1).club.name, "8-ijzer"); });
+test("Clubkeuze: tot 2 m te kort mag (112 m → 9-ijzer, carry 110)", () => { testBag(); eq(pickClub(112, 1).club.name, "9-ijzer"); });
+test("Clubkeuze in zware rough (−15%): 100 m wordt een 8-ijzer", () => { testBag(); eq(pickClub(100, 0.85).club.name, "8-ijzer"); });
+test("Clubkeuze: te ver geeft de langste club en 'short'", () => { testBag(); const p = pickClub(260, 1); eq(p.club.name, "Driver"); ok(p.short, "short verwacht"); });
+test("Foute meting: 3-hout korter dan PW telt niet mee", () => {
+  testBag(); bag.clubs.push({ id: "x", name: "3-hout", carry: 79, total: 110, inBag: true });
+  ok(outliers().x, "3-hout hoort als afwijkend te gelden"); ok(!playable().some(c => c.id === "x"), "3-hout hoort niet in het advies");
+});
+test("Volgorde op club: Driver, ijzers, wedges, putter", () => {
+  testBag(); bag.clubs.reverse(); bag.manual = false; sortByClub();
+  eq(bag.clubs.map(c => c.name).join(","), "Driver,5-ijzer,6-ijzer,7-ijzer,8-ijzer,9-ijzer,PW,SW,Putter");
+});
+test("Clubs 'niet in mijn tas' tellen niet mee in het advies", () => { testBag(); bag.clubs[0].inBag = false; ok(!playable().some(c => c.name === "Driver"), "Driver hoort eruit"); });
 
-  /* ---------- uitslag tonen ---------- */
-  const ol = document.getElementById('results'), sum = document.getElementById('summary');
+/* ---------- Banen en holes ---------- */
+test("Holerichting: achterstevoren getekende hole wordt omgedraaid", () => {
+  // Drie holes achter elkaar naar het noorden; de green ligt telkens aan de noordkant
+  const feats = [
+    { t: "green", pts: square(150, 0, 12) }, { t: "green", pts: square(330, 0, 12) }, { t: "green", pts: square(510, 0, 12) },
+    { t: "tee", pts: square(0, 0, 5) }, { t: "tee", pts: square(180, 0, 5) }, { t: "tee", pts: square(360, 0, 5) }
+  ];
+  const holes = [
+    { loop: "", no: "1", line: [P(0, 0), P(150, 0)] },
+    { loop: "", no: "2", line: [P(330, 0), P(180, 0)] }, // verkeerd om getekend
+    { loop: "", no: "3", line: [P(360, 0), P(510, 0)] }
+  ];
+  orientHoles(holes, feats);
+  ok(!holes[0].flipped && !holes[2].flipped, "hole 1 en 3 blijven zoals ze zijn");
+  ok(holes[1].flipped, "hole 2 hoort omgedraaid te worden");
+  near(dist(holes[1].line[1], P(330, 0)), 0, 1, "hole 2 eindigt bij zijn green");
+  ok(holes[1].green, "hole 2 heeft een green");
+});
+test("Richting telt opnieuw vanaf de kaart (geen dubbel omdraaien)", () => {
+  const feats = [{ t: "green", pts: square(150, 0, 12) }, { t: "tee", pts: square(0, 0, 5) }];
+  const holes = [{ loop: "", no: "1", line: [P(150, 0), P(0, 0)] }];
+  orientHoles(holes, feats); const first = holes[0].line[0].join();
+  orientHoles(holes, feats); eq(holes[0].line[0].join(), first, "tweede keer hoort hetzelfde te geven");
+});
+function testCourse(n){
+  const holes = Array.from({ length: n }, (_, i) => ({ loop: "Lus", no: String(i + 1), par: 3, len: 120, line: [P(i * 200, 0), P(i * 200 + 120, 0)], green: square(i * 200 + 120, 0, 10) }));
+  course = { name: "Testbaan", loops: ["Lus"], allHoles: holes, holes: holes.slice(), feats: [], picked: true };
+  ui.loopSel = ["Lus"];
+}
+test("Lus van 9 holes geldt als 18 (tweede keer rond)", () => {
+  testCourse(9); const hs = selectedHoles(); eq(hs.length, 18, "aantal holes"); eq(hs[9].lap, 2, "hole 10 is de tweede keer");
+});
+test("Eerste 9 / laatste 9 / zelf kiezen", () => {
+  ui.rangeMode = "front"; eq(rangeOf(18).join("-"), "1-9");
+  ui.rangeMode = "back"; eq(rangeOf(18).join("-"), "10-18");
+  ui.rangeMode = "custom"; ui.rangeFrom = 11; ui.rangeTo = 18; eq(rangeOf(18).join("-"), "11-18");
+  ui.rangeMode = "all"; eq(rangeOf(18).join("-"), "1-18");
+});
+
+/* ---------- Hindernissen en advies ---------- */
+test("Water dwars over de lijn op ±100–120 m wordt gevonden", () => {
+  testBag(); neutral();
+  course = { feats: [{ t: "water", pts: [P(100, -40), P(100, 40), P(120, 40), P(120, -40), P(100, -40)] }] };
+  const hz = hazardsAlong([P(0, 0), P(250, 0)]);
+  eq(hz.length, 1, "aantal hindernissen"); eq(hz[0].t, "water"); eq(hz[0].side, "voor");
+  near(hz[0].lo, 100, 6, "begin"); near(hz[0].hi, 120, 6, "eind");
+});
+test("Bunker rechts naast de lijn heeft kant 'rechts'", () => {
+  course = { feats: [{ t: "bunker", pts: square(150, 20, 5) }] };
+  const hz = hazardsAlong([P(0, 0), P(250, 0)]);
+  eq(hz.length, 1); eq(hz[0].side, "rechts");
+});
+test("Tasadvies: putter en de wedge met de meeste loft altijd mee", () => {
+  testBag(); neutral(); testCourse(9);
+  const adv = bagAdvice(); ok(adv, "advies verwacht");
+  const names = adv.take.map(x => x.c.name);
+  ok(names.includes("Putter"), "putter mee"); ok(names.includes("SW"), "SW mee"); ok(names.includes("8-ijzer"), "8-ijzer voor 120 m mee");
+  ok(adv.take.length <= 14, "maximaal 14 clubs");
+});
+
+/* ---------- Baan-advies, Slag en score ---------- */
+test("Advies op Baan: par 3 van 120 m zonder wind = 8-ijzer", () => {
+  testBag(); neutral(); testCourse(9); ui.hole = 0;
+  const a = holeAdvice(curHole(), null);
+  ok(a, "advies verwacht"); eq(a.steps[0].club, "8-ijzer", "club"); eq(a.steps[0].lbl, "Approach", "soort slag");
+  near(a.k, 1, 0.001, "geen wind/20 °C: geen correctie");
+});
+test("Advies geeft gegevens, geen schermopmaak (geen knoppen in de uitkomst)", () => {
+  testBag(); neutral(); testCourse(9); ui.hole = 0;
+  const a = holeAdvice(curHole(), null);
+  ok(!JSON.stringify(a.tips).includes("<button"), "tips zonder knoppen"); ok(Array.isArray(a.hz), "hindernissen als lijst");
+});
+test("Neem over van Baan: meewind en afstand komen goed in Slag", () => {
+  testBag(); neutral(); testCourse(9); ui.hole = 0; ui.pin = "mid";
+  live.wx = { spd: 20, dir: 180, temp: 9, gust: 25 }; // wind uit het zuiden, hole loopt naar het noorden = meewind
+  ok(copyFromBaan(), "overnemen moet lukken");
+  near(ui.dist, 120, 2, "afstand"); eq(ui.wdy, 1, "meewind (pijl omhoog)"); eq(ui.wdx, 0, "geen zijwind"); eq(ui.temp, 9, "temperatuur");
+  live.wx = null;
+});
+test("Scorevoorstel: 3 gemeten slagen op deze hole + 2 putts = 5", () => {
+  testBag(); const today = new Date().toISOString().slice(0, 10);
+  bag.shots = [1, 2, 3].map(() => ({ club: "t1", name: "x", d: 100, q: "good", hole: 4, date: today })).concat([{ club: "t1", name: "x", d: 100, q: "good", hole: 2, date: today }]);
+  eq(scoreSuggestion(4).score, 5, "score"); eq(scoreSuggestion(7), null, "geen slagen = geen voorstel");
+});
+
+test("Hindernis 100–120 m: eroverheen met 7-ijzer (carry 130), ervoor met SW (totaal 78)", () => {
+  testBag(); const hc = hazardClubs(100, 120, 1);
+  eq(hc.over && hc.over.name, "7-ijzer", "eroverheen"); eq(hc.under && hc.under.name, "SW", "ervoor");
+});
+test("Hindernis met 20 km/u tegenwind (×1,12): 146 m carry nodig = 5-ijzer", () => {
+  testBag(); const hc = hazardClubs(100, 120, 1.12);
+  eq(hc.over && hc.over.name, "5-ijzer", "eroverheen met tegenwind");
+});
+
+/* ---------- Eerdere rondes ---------- */
+test("Ronde bewaren: totaal, par en geen dubbele bij opnieuw bewaren", () => {
+  testBag(); testCourse(9); history = [];
+  round = newRound(3, "Testbaan", [3, 4, 5]); round.holes[0].score = 4; round.holes[1].score = 4; round.holes[1].putts = 2;
+  const e = archiveRound();
+  ok(e, "bewaard"); eq(e.strokes, 8, "slagen"); eq(e.par, 7, "par van gespeelde holes"); eq(e.vs, 1, "t.o.v. par"); eq(e.played, 2, "gespeeld");
+  round.holes[2].score = 5; archiveRound();
+  eq(history.length, 1, "nog steeds één ronde"); eq(history[0].strokes, 13, "bijgewerkt");
+});
+test("Lege ronde wordt niet bewaard; verwijderen werkt", () => {
+  history = []; round = newRound(9, "X"); eq(archiveRound(), null, "lege ronde");
+  round.holes[0].score = 3; const e = archiveRound(); eq(history.length, 1);
+  deleteRound(e.id); eq(history.length, 0, "verwijderd");
+});
+
+/* ---------- Statistieken ---------- */
+// Bewaarde ronde maken: [par, score, putts, fairway] per hole
+const mkRound = (id, rows) => { const holes = rows.map((x, i) => ({ no: String(i + 1), par: x[0], score: x[1], putts: x[2], fw: x[3] || null })); return Object.assign({ id, date: "2026-12-0" + id.slice(-1), course: "Testbaan", loop: "", holes }, roundTotals(holes)); };
+test("Statistieken: geen rondes = geen statistieken", () => { eq(roundStats([]), null); eq(roundStats([mkRound("r1", [[4, null, null]])]), null, "ronde zonder scores"); });
+test("Statistieken: putts, GIR, fairways en scoreverdeling", () => {
+  // par 4 in 4 met 2 putts (GIR), par 3 in 2 met 1 putt (birdie, GIR), par 5 in 7 met 3 putts (dubbel), fairway links
+  const s = roundStats([mkRound("r1", [[4, 4, 2, "hit"], [3, 2, 1], [5, 7, 3, "left"]])]);
+  eq(s.holes, 3, "holes"); near(s.puttsPerHole, 2, 0.001, "putts per hole"); near(s.girPct, 66.67, 0.1, "GIR %");
+  near(s.fwPct, 50, 0.001, "fairway %"); eq(s.fwLeft, 1, "links gemist");
+  eq(s.dist.birdie, 1, "birdie"); eq(s.dist.par, 1, "par"); eq(s.dist.double, 1, "dubbel");
+  near(s.byPar[5].vs, 2, 0.001, "par 5 gemiddeld +2");
+});
+test("Statistieken: 9 holes +4 telt als +8 per 18; beste ronde vergelijkt eerlijk", () => {
+  const nine = mkRound("r2", Array.from({ length: 9 }, (_, i) => [4, i < 4 ? 5 : 4, 2]));   // +4 over 9
+  const full = mkRound("r1", Array.from({ length: 18 }, (_, i) => [4, i < 6 ? 5 : 4, 2])); // +6 over 18
+  const s = roundStats([nine, full]);
+  near(s.avgVsPer18, 7, 0.001, "gemiddeld (+8 en +6)"); eq(s.best.id, "r1", "18 holes +6 is beter dan 9 holes +4");
+});
+test("Statistieken: trend laatste 5 tegen de 5 daarvoor", () => {
+  const rs = []; for (let i = 0; i < 10; i++) rs.push(mkRound("r" + i, Array.from({ length: 18 }, (_, k) => [4, k < (i < 5 ? 10 : 14) ? 5 : 4, 2])));
+  const s = roundStats(rs); near(s.trend, -4, 0.001, "4 slagen beter"); eq(s.last.length, 10, "laatste 10");
+});
+
+/* ---------- Back-up ---------- */
+test("Back-up: heen en terug geeft dezelfde tas en rondes", () => {
+  testBag(); history = [mkRound("r1", [[4, 5, 2, "hit"]])];
+  const res = parseBackup(backupText());
+  eq(res.bag.clubs.length, bag.clubs.length, "clubs"); eq(res.bag.clubs[0].carry, 200, "carry"); eq(res.history[0].strokes, 5, "ronde");
+});
+test("Back-up: rare waarden worden opgeschoond, kapotte tekst geweigerd", () => {
+  const res = parseBackup(JSON.stringify({ clubs: [{ name: "<b>x</b>".repeat(10), carry: "9999", total: -5 }], fav: 5000,
+    history: [{ holes: [{ par: 12, score: 99, putts: -1, fw: "<script>" }] }] }));
+  eq(res.bag.clubs[0].name.length, 24, "naam ingekort"); eq(res.bag.clubs[0].carry, 400, "carry begrensd"); eq(res.bag.clubs[0].total, 0, "geen negatief");
+  eq(res.bag.fav, 200, "favoriet begrensd"); const h = res.history[0].holes[0];
+  eq(h.par, 6, "par begrensd"); eq(h.score, 20, "score begrensd"); eq(h.putts, 0, "putts begrensd"); eq(h.fw, null, "onbekende fairway weg");
+  let threw = false; try { parseBackup("{kapot"); } catch (e) { threw = true; } ok(threw, "kapotte tekst moet een fout geven");
+  threw = false; try { parseBackup('{"fav":90}'); } catch (e) { threw = true; } ok(threw, "zonder clubs moet een fout geven");
+});
+
+/* ---------- Uitslag tonen ---------- */
+(function show(){
+  const pass = results.filter(r => r.ok).length, fail = results.length - pass;
+  const out = document.getElementById("out");
+  const sum = document.getElementById("sum");
+  const ver = document.getElementById("ver");
+  if (ver) ver.textContent = "Versie " + APP_VERSION;
+  sum.textContent = fail ? `${fail} van ${results.length} tests mislukt` : `Alle ${results.length} tests geslaagd`;
+  sum.className = fail ? "bad" : "good";
   results.forEach(r => {
-    const li = document.createElement('li'); li.className = r.ok ? 'ok' : 'fail';
-    li.textContent = (r.ok ? '✓ ' : '✗ ') + r.name;
-    if (!r.ok) { const w = document.createElement('span'); w.className = 'why'; w.textContent = r.why; li.append(w); }
-    ol.append(li);
+    const li = document.createElement("li");
+    li.className = r.ok ? "good" : "bad";
+    li.textContent = (r.ok ? "✓ " : "✗ ") + r.name + (r.ok ? "" : " — " + r.msg);
+    out.appendChild(li);
   });
-  const failed = results.filter(r => !r.ok).length;
-  sum.textContent = failed ? `${failed} van ${results.length} tests mislukt` : `Alle ${results.length} tests geslaagd`;
-  sum.className = failed ? 'fail' : 'ok';
-  window.TEST_RESULTS = { total: results.length, failed };
+  document.title = (fail ? "✗ " : "✓ ") + "Mijn Caddy tests";
 })();

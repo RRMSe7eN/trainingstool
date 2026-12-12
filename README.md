@@ -1,63 +1,67 @@
-# Trainingsdashboard Dugout
+# Mijn Caddy
 
-Een kleine web-app om trainingen voor de KNVB-opleiding (VC2) voor te bereiden in de opzet van de KNVB Dugout.
-
-- Per training alle velden van de Dugout, kant-en-klaar om te kopiëren en af te vinken.
-- Elk veld is aan te passen; de aanpassing blijft bewaard.
-- Tekeningen in Dugout-stijl, met een tekentool om spelers, pijlen, doelen, hoedjes, de trainer, volgorde en markeringen toe te voegen, te verplaatsen, aan te passen en te verwijderen.
-- Export naar PDF in de opmaak van de Dugout (liggend A4), met een keuze welke onderdelen erin komen, plus een aparte bijlage met stopmomenten en stappen.
+Een golf-caddy-app voor op je telefoon: clubadvies, holekaart met luchtfoto, GPS-afstanden, weer en wind, slagenplan, scorekaart, slagen meten en je eigen tas met afstanden.
 
 ## Gebruiken
 
-Open `index.html` in Chrome, Edge, Firefox of Safari. Er is geen installatie of bouwstap nodig.
-
-Online zetten met GitHub Pages:
-
-1. Upload de inhoud van deze map naar een GitHub-repository (de bestanden `index.html`, `tests.html`, `README.md` en de mappen `css` en `js`).
-2. Ga in de repository naar **Settings → Pages**, kies bij **Source** “Deploy from a branch”, branch `main`, map `/ (root)`, en klik **Save**.
-3. Na een minuut staat de app op `https://<jouw-gebruikersnaam>.github.io/<naam-van-de-repository>/`.
-
-## Je gegevens
-
-- Alles wat je aanpast (teksten, vinkjes, tekeningen, de keuze voor de PDF) staat **alleen in de browser** waarin je werkt, onder één sleutel met een versienummer. Er gaat niets naar een server.
-- Op een andere computer, in een andere browser of op een ander adres zie je je aanpassingen dus niet. Gebruik **Back-up downloaden** en **Back-up terugzetten** om ze mee te nemen. Bij het terugzetten wordt het bestand gecontroleerd en opgeschoond, en je bevestigt eerst dat de huidige gegevens vervangen worden.
-- Gegevens van de eerdere versie (het dashboard als één pagina) worden bij de eerste start overgenomen als ze in dezelfde browser op hetzelfde adres staan. De oude gegevens worden daarbij niet gewist.
-- `js/data/trainingen.js` bevat de uitgewerkte trainingen. Er staan geen clubnamen en geen volledige namen in: de voetbalcoach staat er als initialen (RM) en de teams alleen als leeftijdscategorie (JO15, JO17, JO19). Wat je zelf in de app invult, blijft in je browser en komt niet in de repository.
-- De training JO19 had eerder een andere code (zie `RENAMED_TRAININGS` in `js/config.js`). Vinkjes, teksten en exportkeuze die onder die oude code in je browser of in een back-up staan, worden automatisch overgezet naar `jo19`, en een oude link opent JO19.
+Open de app in **Safari** op je iPhone en kies **Deel → Zet op beginscherm**.
+Sta locatie toe als de app erom vraagt.
 
 ## Opbouw
 
+Gewone website zonder installatie- of bouwstappen. De scripts worden in deze volgorde geladen (zie `index.html`):
+
 | Bestand | Inhoud |
-| --- | --- |
-| `index.html` | De pagina, met de beveiligingsregels (Content Security Policy). |
-| `css/app.css` | Opmaak van dashboard, tekentool en PDF-pagina's. |
-| `js/config.js` | Instellingen en vaste lijsten (geen logica). |
-| `js/util.js` | Algemene hulpjes, zoals tekst ontsmetten. |
-| `js/data/trainingen.js` | De trainingen (alleen data). |
-| `js/data/tekeningen.js` | De oorspronkelijke tekeningen (alleen data). |
-| `js/state.js` | Opslag, versie, migratie, back-up en opschonen. |
-| `js/tekening.js` | Tekeningmodel en tekenen in Dugout-stijl (zonder scherm, getest). |
-| `js/training.js` | Velden, exportkeuze, benodigdheden en PDF-indeling (zonder scherm, getest). |
-| `js/editor.js` | De tekentool (scherm). |
-| `js/pdf.js` | PDF maken en downloaden (scherm). |
-| `js/views.js` | Het dashboard opbouwen (scherm). |
-| `js/main.js` | Opstarten en knoppen koppelen (als laatste geladen). |
-| `js/vendor/` | Meegeleverde bibliotheken voor de PDF: html2canvas 1.4.1 en jsPDF 2.5.1, beide MIT-licentie (zie de licentiebestanden). |
-| `tests.html`, `js/tests.js`, `css/tests.css` | De tests. |
+|---|---|
+| `index.html` | Pagina, beveiligingsregels (Content Security Policy) en de volgorde van de scripts |
+| `css/styles.css` | Alle opmaak, licht en donker thema |
+| `js/config.js` | Instellingen, bronnen, clubcatalogus, merken, wind en ligging |
+| `js/util.js` | Hulpjes: afstand, richting, polygonen, tekst ontsmetten |
+| `js/state.js` | Toestand van de app en opslag op het toestel |
+| `js/bag.js` | Tas: speelbare clubs, sorteren, schattingen, gemeten slagen, tasadvies |
+| `js/holes.js` | Holerichting (tee/green), omdraaien, eigen tee/green toepassen |
+| `js/course.js` | Banen zoeken, holes ophalen, lussen kiezen, ronde starten |
+| `js/rounds.js` | Eerdere rondes: bewaren, terugkijken, verwijderen |
+| `js/stats.js` | Statistieken over je bewaarde rondes |
+| `js/backup.js` | Back-up als tekst maken en veilig terugzetten |
+| `js/live.js` | GPS, weer, hoogte, afstanden tot de green |
+| `js/advice.js` | Rekenkern: wind, temperatuur, clubkeuze, hindernissen, slagenplan (geeft gegevens, geen HTML) |
+| `js/map.js` | Holekaart (luchtfoto/kaart) en meten op de kaart |
+| `js/render.js` | Het scherm tekenen; niet automatisch hertekenen tijdens typen |
+| `js/view-baan.js` | Tabblad Baan: hole, afstanden, advies, hindernislijst, slag meten, weer |
+| `js/view-course.js` | Baan kiezen en lussen/holes kiezen |
+| `js/view-slag.js` | Tabblad Slag: zelf rekenen |
+| `js/view-ronde.js` | Tabblad Ronde: scorekaart, score-overlay, statistieken, eerdere rondes |
+| `js/view-tas.js` | Tabblad Tas: clubs, merk, overzicht, tasadvies, metingen, back-up |
+| `js/events.js` | Alle knoppen en invoer |
+| `js/dragsort.js` | Clubs sorteren door te slepen |
+| `js/main.js` | Opstarten (als laatste geladen) |
+| `tests.html` + `js/tests.js` | Tests van de rekenkern |
 
-## Externe diensten
+Richtlijn: houd elk bestand onder ±250 regels en bij één onderwerp. Rekenwerk staat in pure functies (testbaar); de `view-`bestanden maken er alleen HTML van.
 
-- **Google Fonts** (`fonts.googleapis.com`, `fonts.gstatic.com`) voor de lettertypes Barlow en Fira Sans. Zonder internet valt de app terug op een standaardletter; verder werkt alles.
-- Verder geen. De PDF-bibliotheken staan in `js/vendor` en worden niet van internet gehaald.
+## Nieuwe versie uitbrengen
 
-## Beveiliging
+1. Verhoog `APP_VERSION` in `js/config.js` en zet hetzelfde nummer achter elke `?v=` in `index.html` en `tests.html`.
+2. Upload alle bestanden.
+3. Controleer onderaan het tabblad **Tas** dat het nieuwe versienummer staat.
 
-- Alleen eigen scripts (`script-src 'self'`), geen inline scripts, geen `eval`.
-- Alle ingevoerde tekst wordt ontsmet voordat hij in HTML of in een tekening komt.
-- `style-src` staat `'unsafe-inline'` toe, omdat de PDF-bibliotheek en de tekentool opmaak via de pagina zetten. Scripts blijven daarbij geblokkeerd.
+Het `?v=`-nummer zorgt dat telefoons de nieuwe CSS- en JS-bestanden ophalen in plaats van oude uit hun geheugen.
 
 ## Testen
 
-Open `tests.html` in de browser. Groen is geslaagd, rood is mislukt. De tests gebruiken een nep-opslag en raken je echte gegevens niet.
+Open `tests.html` (bijv. `https://jouwnaam.github.io/mijn-caddy/tests.html`). Alle tests horen groen te zijn. Draai ze na elke wijziging; ze raken je opgeslagen gegevens niet.
 
-Na elke wijziging: alle tests groen, `index.html` geopend zonder fouten in de console, en de gewijzigde functie één keer met de hand doorlopen.
+## Veiligheid en privacy
+
+- Geen server, geen accounts, geen geheime sleutels. Tas, scores en metingen blijven op je eigen telefoon.
+- Een Content Security Policy staat alleen de eigen scripts toe en alleen verbindingen met de diensten die de app nodig heeft.
+- Gegevens van buiten (baannamen, zoekresultaten) worden ontsmet voordat ze op het scherm komen.
+- Voor weer, hoogte en baangegevens wordt je locatie naar Open-Meteo en de OpenStreetMap-diensten gestuurd.
+
+## Bronnen
+
+- Baan- en holegegevens: © OpenStreetMap-bijdragers (Overpass, Nominatim, Photon)
+- Weer en hoogte: Open-Meteo
+- Luchtfoto Nederland: PDOK / Beeldmateriaal Nederland
+- Luchtfoto buiten Nederland: Esri World Imagery

@@ -1,60 +1,38 @@
-/* Instellingen en vaste lijsten van de app. Hier staat geen logica.
-   Dit bestand wordt als eerste geladen en maakt de gedeelde naamruimte DG aan. */
-var DG = window.DG || {};
-window.DG = DG;
-DG.data = DG.data || {};
+/* Mijn Caddy - config.js
+   Instellingen, bronnen en vaste lijsten (clubs, merken, wind, ligging). Geen logica. */
+"use strict";
+/* ================= Instellingen & bronnen ================= */
+const OVERPASS=["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
+const METEO="https://api.open-meteo.com/v1/";
+// Voorbeeldtas voor nieuwe gebruikers (gemiddelde amateur, carry / totaal in meters). Ieder past hem aan of zet een eigen back-up terug.
+// Versie van de app: verhoog dit bij elke nieuwe upload, en zet hetzelfde nummer achter ?v= in index.html
+// (dan haalt de iPhone gegarandeerd de nieuwe bestanden op in plaats van oude uit zijn geheugen)
+const APP_VERSION="2026.12.12-8";
+const BAG_VERSION="v2";
+const EXAMPLE_BAG=[["Driver",200,220],["3-hout",180,195],["Hybride 4",165,175],["5-ijzer",155,163],["6-ijzer",145,152],
+  ["7-ijzer",135,141],["8-ijzer",125,130],["9-ijzer",115,119],["PW",105,108],["GW 52°",90,93],["SW 56°",75,77],["Putter",0,0]];
+const myBag=()=>({clubs:EXAMPLE_BAG.map((c,i)=>({id:"e"+i,name:c[0],carry:c[1],total:c[2],brand:""})),
+  example:true,fav:90,version:BAG_VERSION,orderV:1});
+const BRANDS=["Titleist","TaylorMade","Callaway","Ping","Cobra","Mizuno","Srixon","Cleveland","Wilson","Honma","PXG","Bridgestone","Benross",
+  "Odyssey","Scotty Cameron","Yonex","XXIO","Tour Edge","Ben Hogan","Takomo","Sub70","Miura","Epon","Fourteen","Lynx","MacGregor","Dunlop",
+  "Powerbilt","US Kids Golf","Cobra-Puma","Evnroll","Bettinardi","L.A.B. Golf","Wilson Staff","Inesis","Kirkland","Vega","Krank"];
+const newRound=(n,course,pars)=>({course:course||"",started:new Date().toISOString().slice(0,10),
+  holes:Array.from({length:n||18},(_,i)=>({par:pars?pars[i]:4,score:null,putts:null,fw:null}))});
+const WINDS=[{k:"Licht",v:10,b:"2–3 Bft"},{k:"Matig",v:20,b:"4 Bft"},{k:"Stevig",v:30,b:"5 Bft"},{k:"Hard",v:45,b:"6+ Bft"}];
+const LIES={tee:{n:"Afslag",f:1},fairway:{n:"Fairway",f:1},rough:{n:"Lichte rough",f:.95},deep:{n:"Zware rough",f:.85},bunker:{n:"Fw-bunker",f:.9}};
+const COMPASS=["N","NO","O","ZO","Z","ZW","W","NW"];
 
-DG.config = {
-  // Eén sleutel in de browseropslag voor alle gegevens van de gebruiker.
-  STORAGE_KEY: 'dugout-trainingen-app',
-  // Verhoog dit getal als de opbouw van de opgeslagen gegevens verandert, en voeg een migratie toe in state.js.
-  // Versie 3: training JO19 kreeg de code 'jo19' (geen clubnamen meer in de app).
-  STORAGE_VERSION: 3,
-  // Oude training-id → nieuwe id. Opgeslagen gegevens, back-ups en oude links onder de oude id gaan mee naar de nieuwe.
-  RENAMED_TRAININGS: { spero: 'jo19' },
-  // Sleutels van de eerdere versie (het dashboard als één HTML-pagina). Worden alleen gelezen, nooit gewist.
-  LEGACY_KEYS: {
-    checks: 'dugout-dashboard-v1',
-    edits: 'dugout-dashboard-edits-v1',
-    drawings: 'dugout-drawings-v1',
-    exportSel: 'dugout-export-sel-v1'
-  },
-  // Training die opent als het adres geen (geldige) training noemt.
-  DEFAULT_TRAINING: 'jo17',
-  // Grenzen bij het terugzetten van een back-up, tegen te grote of kapotte bestanden.
-  BACKUP_MAX_BYTES: 5 * 1024 * 1024,
-  MAX_TEXT: 20000,
-  MAX_ITEMS: 400,
-
-  // Velden die geen invoerveld zijn in de KNVB Dugout, met de uitleg die erbij staat.
-  NON_INPUT: {
-    'Wedstrijdbeelden': 'Geen invoerveld in de Dugout; dit is de beschrijving bij de tekening.',
-    'Benodigdheden': 'Vult de Dugout automatisch in op basis van de tekening.'
-  },
-  // Velden van Algemene informatie die als één regel beginnen.
-  COMPACT_FIELDS: ['Voetbalcoach', 'Team', 'Persoonlijk actiepunt'],
-
-  // Wat standaard in de PDF-export staat (de rest kan de gebruiker aanvinken).
-  EXPORT_DEFAULT_ALG: ['Voetbalcoach', 'Team'],
-  EXPORT_DEFAULT_SECTIONS: ['wedstrijd', 'orientatie', 'oefenen', 'toepassing'],
-  PHASE_IDS: ['orientatie', 'oefenen', 'toepassing'],
-
-  // Bibliotheken voor de PDF-export, meegeleverd in js/vendor (geen externe dienst nodig).
-  VENDOR: {
-    html2canvas: 'js/vendor/html2canvas.min.js',
-    jspdf: 'js/vendor/jspdf.umd.min.js'
-  },
-
-  // Tekening: zichtbaar gebied en veldmaten in tekencoördinaten.
-  VIEWBOX: { x: 118, y: 24, w: 452, h: 674 },
-  PITCH: { x0: 140, x1: 548, y0: 40, y1: 670, midY: 355 },
-  OFFSET_Y: 14,
-  NAVY: '#1f2d7a',
-  ARROW_DEFAULT_COLOR: { run: '#ffffff', dribble: '#f28c28', pass: '#2f3437', shot: '#4fc3f7' },
-  ARROW_COLORS: ['#ffffff', '#2f3437', '#f28c28', '#4fc3f7', '#fde74c', '#e5484d', '#1f2d7a'],
-  ARROW_NAMES: { run: 'Lopen zonder bal', dribble: 'Dribbelen met bal', pass: 'Pass', shot: 'Schot' },
-  HOEDJE_COLORS: { geel: ['#ecc833', '#b8950c'], grijs: ['#c9cdd2', '#8a9099'], oranje: ['#f08a3c', '#b8621c'], roze: ['#d94fa0', '#9c2f70'] },
-  ITEM_TYPES: ['ep', 'tp', 'ep2', 'tp2', 'trainer', 'scheids', 'goal', 'mini', 'ball', 'pion', 'hoedje', 'step', 'mark'],
-  NUMBERED_TYPES: ['ep', 'tp', 'ep2', 'tp2', 'step'],
-  ITEM_NAMES: { ep: 'Speler eigen team', tp: 'Speler tegenpartij', ep2: 'Speler (blauw)', tp2: 'Speler (lichtblauw)', trainer: 'Trainer', scheids: 'Spelbegeleider', goal: 'Groot doel', mini: 'Mini doel', ball: 'Bal', pion: 'Pion', hoedje: 'Hoedje', step: 'Volgorde', mark: 'Gemarkeerd gebied' }
-};
+const CATALOG=[["Driver",200,220,"hout 1 wood"],["3-hout",180,195,"houten 3 wood fairway"],["4-hout",172,185,"houten 4 wood fairway"],["5-hout",168,180,"houten 5 wood fairway"],
+  ["7-hout",158,168,"houten 7 wood fairway"],["9-hout",150,160,"houten 9 wood fairway"],
+  ["Hybride 2",180,190,"hybrid rescue utility"],["Hybride 3",172,182,"hybrid rescue utility"],["Hybride 4",165,175,"hybrid rescue utility"],
+  ["Hybride 5",158,167,"hybrid rescue utility"],["Hybride 6",150,158,"hybrid rescue utility"],["Hybride 7",142,150,"hybrid rescue utility"],
+  ["2-ijzer",175,184,"iron ijzer 2"],["3-ijzer",168,176,"iron ijzer 3"],["4-ijzer",160,168,"iron ijzer 4"],["5-ijzer",155,163,"iron ijzer 5"],
+  ["6-ijzer",145,152,"iron ijzer 6"],["7-ijzer",135,141,"iron ijzer 7"],["8-ijzer",125,130,"iron ijzer 8"],["9-ijzer",115,119,"iron ijzer 9"],
+  ["PW",105,108,"pitching wedge 46 48"],["AW 50°",95,98,"approach gap wedge 50"],["GW 52°",90,93,"gap wedge 52"],["SW",75,77,"sand wedge"],["SW 54°",80,82,"sand wedge 54"],
+  ["SW 56°",75,77,"sand wedge 56"],["LW 58°",67,69,"lob wedge 58"],["LW 60°",60,61,"lob wedge 60"],["LW 64°",50,51,"lob wedge 64"],
+  ["Chipper",30,45,"chip"],["Putter",0,0,"putt"]].map(([name,carry,total,alias])=>({name,carry,total,hay:(name+" "+alias).toLowerCase().replace(/[-°]/g," ")}));
+const BRAND_ABBR={"Titleist":"TIT","TaylorMade":"TM","Callaway":"CAL","Ping":"PING","Cobra":"COB","Mizuno":"MIZ","Srixon":"SRX","Cleveland":"CLE",
+  "Wilson":"WIL","Wilson Staff":"WS","Honma":"HON","PXG":"PXG","Bridgestone":"BS","Benross":"BEN","Odyssey":"ODY","Scotty Cameron":"SC","Yonex":"YNX",
+  "XXIO":"XXIO","Tour Edge":"TE","Ben Hogan":"BH","Takomo":"TAK","Sub70":"S70","Miura":"MIU","Epon":"EPON","Fourteen":"14","Lynx":"LYNX",
+  "MacGregor":"MAC","Dunlop":"DUN","Powerbilt":"PB","US Kids Golf":"USK","Cobra-Puma":"COB","Evnroll":"EVN","Bettinardi":"BET","L.A.B. Golf":"LAB",
+  "Inesis":"INE","Kirkland":"KIR","Vega":"VEGA","Krank":"KRK"};
